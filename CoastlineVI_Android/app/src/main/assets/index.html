@@ -1,0 +1,222 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Coastline VI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#75c9e8;font-family:Arial;color:white}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
+.panel{background:#101923cc;padding:10px 15px;border-radius:12px}
+#controls{position:absolute;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;padding:0 22px}
+.group{display:flex;gap:12px}
+button{width:65px;height:65px;border:2px solid #ffffff99;border-radius:18px;background:#172638bb;color:white;font-size:26px;touch-action:none}
+button:active{background:#ed568c}
+#start{position:absolute;inset:0;background:#071421dd;display:flex;align-items:center;justify-content:center;text-align:center}
+#start button{width:auto;padding:0 30px;background:#ed568c}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+ <div class="panel">🌴 COASTLINE VI</div>
+ <div class="panel">SPEED: <span id="speed">0</span> KM/H</div>
+</div>
+
+<div id="controls">
+ <div class="group">
+  <button id="left">◀</button>
+  <button id="right">▶</button>
+ </div>
+ <div class="group">
+  <button id="brake">▼</button>
+  <button id="gas">▲</button>
+ </div>
+</div>
+
+<div id="start">
+ <div>
+  <h1>COASTLINE VI</h1>
+  <p>WELCOME TO UMA NORTH</p>
+  <p>Explore the coastal highway!</p>
+  <button onclick="begin()">START GAME</button>
+ </div>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let W,H,player=0,speed=0,distance=0;
+let running=false;
+let keys={left:false,right:false,gas:false,brake:false};
+
+function resize(){
+ W=canvas.width=innerWidth;
+ H=canvas.height=innerHeight;
+}
+resize();
+addEventListener("resize",resize);
+
+function bind(id,key){
+ const b=document.getElementById(id);
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();keys[key]=true;
+ });
+ ["pointerup","pointerleave","pointercancel"].forEach(ev=>{
+  b.addEventListener(ev,()=>keys[key]=false);
+ });
+}
+bind("left","left");
+bind("right","right");
+bind("gas","gas");
+bind("brake","brake");
+
+function begin(){
+ document.getElementById("start").style.display="none";
+ running=true;
+}
+
+function polygon(points,color){
+ ctx.fillStyle=color;
+ ctx.beginPath();
+ ctx.moveTo(points[0][0],points[0][1]);
+ for(let p of points.slice(1))ctx.lineTo(p[0],p[1]);
+ ctx.closePath();
+ ctx.fill();
+}
+
+function drawCar(x,y){
+ ctx.save();
+ ctx.translate(x,y);
+
+ // Shadow
+ ctx.fillStyle="#17202a";
+ ctx.beginPath();
+ ctx.ellipse(0,18,34,12,0,0,Math.PI*2);
+ ctx.fill();
+
+ // Pink sports car
+ polygon([[-30,15],[-25,-18],[-14,-36],[14,-36],[25,-18],[30,15]],"#f04489");
+ polygon([[-17,-19],[-10,-32],[10,-32],[17,-19]],"#bde8f6");
+ polygon([[-25,-10],[25,-10],[22,12],[-22,12]],"#ff70a6");
+
+ ctx.fillStyle="#171a20";
+ ctx.fillRect(-29,-10,7,23);
+ ctx.fillRect(22,-10,7,23);
+ ctx.fillStyle="#fff3a6";
+ ctx.fillRect(-23,9,8,4);
+ ctx.fillRect(15,9,8,4);
+ ctx.restore();
+}
+
+function frame(){
+ requestAnimationFrame(frame);
+ if(!W||!H)return;
+
+ ctx.clearRect(0,0,W,H);
+
+ // Sky
+ let sky=ctx.createLinearGradient(0,0,0,H*.65);
+ sky.addColorStop(0,"#4aaad8");
+ sky.addColorStop(1,"#d0e8dc");
+ ctx.fillStyle=sky;
+ ctx.fillRect(0,0,W,H);
+
+ // Sun
+ ctx.fillStyle="#fff3b0";
+ ctx.beginPath();
+ ctx.arc(W*.78,H*.17,35,0,Math.PI*2);
+ ctx.fill();
+
+ // Sea
+ ctx.fillStyle="#168eaa";
+ ctx.fillRect(0,H*.43,W,H*.57);
+
+ // Horizon landscape
+ polygon([[0,H*.44],[W*.15,H*.35],[W*.35,H*.44],
+ [W*.55,H*.34],[W*.78,H*.44],[W,H*.36],
+ [W,H*.55],[0,H*.55]],"#32845f");
+
+ // Road perspective
+ let curve=Math.sin(distance*.003)*W*.09;
+ polygon([
+ [W*.5-W*.055,H*.44],
+ [W*.5+W*.055,H*.44],
+ [W*.98+curve,H],
+ [-W*.05+curve,H]
+ ],"#41464a");
+
+ // Road edges
+ ctx.strokeStyle="#ffffff";
+ ctx.lineWidth=5;
+ ctx.beginPath();
+ ctx.moveTo(W*.5-W*.055,H*.44);
+ ctx.lineTo(-W*.05+curve,H);
+ ctx.moveTo(W*.5+W*.055,H*.44);
+ ctx.lineTo(W*.98+curve,H);
+ ctx.stroke();
+
+ // Lane markers
+ for(let i=0;i<9;i++){
+  let z=((i/9+distance*.001)%1);
+  let y=H*.44+z*z*H*.56;
+  let x=W*.5+curve*z*z;
+  let width=2+z*5;
+  ctx.fillStyle="white";
+  ctx.fillRect(x-width/2,y,width,5+z*14);
+ }
+
+ // Roadside palm trees
+ for(let i=0;i<12;i++){
+  let z=((i/12+distance*.0007)%1);
+  let y=H*.44+z*z*H*.55;
+  let size=10+z*65;
+  let side=i%2===0?-1:1;
+  let x=W*.5+curve*z*z+side*(W*.08+z*W*.5);
+
+  ctx.strokeStyle="#60452c";
+  ctx.lineWidth=Math.max(2,size*.1);
+  ctx.beginPath();
+  ctx.moveTo(x,y);
+  ctx.lineTo(x,y-size*.7);
+  ctx.stroke();
+
+  ctx.fillStyle="#197a42";
+  for(let a=0;a<6;a++){
+   let angle=a*Math.PI/3;
+   ctx.beginPath();
+   ctx.ellipse(
+    x+Math.cos(angle)*size*.3,
+    y-size*.7+Math.sin(angle)*size*.2,
+    size*.4,size*.12,angle,0,Math.PI*2
+   );
+   ctx.fill();
+  }
+ }
+
+ // Controls
+ if(running){
+  if(keys.gas)speed=Math.min(180,speed+0.65);
+  else speed=Math.max(0,speed-.12);
+
+  if(keys.brake)speed=Math.max(0,speed-1.5);
+  if(keys.left)player=Math.max(-1,player-.025);
+  if(keys.right)player=Math.min(1,player+.025);
+
+  distance+=speed*.08;
+ }
+
+ let carX=W*.5+player*W*.3;
+ drawCar(carX,H*.83);
+
+ document.getElementById("speed").textContent=Math.round(speed);
+}
+frame();
+</script>
+</body>
+    </html>
+    
